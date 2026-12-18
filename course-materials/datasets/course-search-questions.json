@@ -1,0 +1,36 @@
+{
+  "documents": [
+    "DEPLOYMENT.md",
+    "notes/04-mlp.md",
+    "notes/05-computation.md",
+    "notes/06-cnn.md",
+    "notes/08-rnn.md",
+    "notes/10-attention.md",
+    "notes/15-nlp.md",
+    "notes/20-development-environment.md"
+  ],
+  "dev": [
+    {"id":"D01","question":"为什么验证阶段既要调用 eval 又要关掉梯度？","evidence":[[["notes/05-computation.md","eval 和 no_grad 解决不同问题"]]]},
+    {"id":"D02","question":"普通 SGD 加 L2 正则化时，梯度会多出什么？","evidence":[[["notes/04-mlp.md","梯度多出 λW"]]]},
+    {"id":"D03","question":"梯度裁剪应该放在 optimizer.step 之前还是之后？","evidence":[[["notes/08-rnn.md","必须先反传才能得到本次梯度"]]]},
+    {"id":"D04","question":"课件运行浏览器 Python 时，能直接粘贴 PyTorch 完整训练代码吗？","evidence":[[["DEPLOYMENT.md","浏览器实验没有预装 `torch`"]]]},
+    {"id":"D05","question":"如果刚从模板复现，什么时候再安装 PyTorch？环境依赖是否按锁文件检查？","evidence":[[["notes/20-development-environment.md","进入训练课时再在项目内增加 PyTorch"]],[["notes/20-development-environment.md","`--locked` 会检查锁文件是否与项目声明一致"]]]},
+    {"id":"D06","question":"如何恢复训练状态？测试集应在什么时候评价？","evidence":[[["notes/05-computation.md","恢复训练还要保存优化器状态"]],[["notes/15-nlp.md","测试集只在最终模型冻结后评价"]]]},
+    {"id":"D07","question":"为什么注意力不能把未来分数直接乘零？标准全注意力矩阵有多大？","evidence":[[["notes/10-attention.md","softmax 后未来仍获得约"]],[["notes/10-attention.md","注意力矩阵大小为 T²"]]]},
+    {"id":"D08","question":"学校食堂几点开门？","evidence":[]},
+    {"id":"D09","question":"浏览器运行时支持联系哪位值班管理员退款？","evidence":[]},
+    {"id":"D10","question":"课程在中秋节当天换到哪个教室？","evidence":[]}
+  ],
+  "test": [
+    {"id":"T01","question":"Notebook 里模块找不到但相同代码在终端可以运行，应检查哪里？","evidence":[[["notes/20-development-environment.md","kernel 指向别的环境"]]]},
+    {"id":"T02","question":"固定初始参数还不够，想从上一次中断处续跑动量 SGD，要跟踪什么？","evidence":[[["notes/05-computation.md","完整恢复之后 5 步的批次与参数逐项相等"]]]},
+    {"id":"T03","question":"正例稀少时只报告准确率有什么问题？","evidence":[[["notes/15-nlp.md","全预测负类取得 90% 准确率"]]]},
+    {"id":"T04","question":"浏览器 Python 首次加载和单次执行分别允许多久？","evidence":[[["DEPLOYMENT.md","加载超过 90 秒、单次执行超过 15 秒"]]]},
+    {"id":"T05","question":"已保存的推理权重可直接续训吗？浏览器能不能运行完整 torch 训练？","evidence":[[["notes/05-computation.md","恢复训练还要保存优化器状态"],["notes/05-computation.md","要接着训练，还需保存优化器状态"]],[["DEPLOYMENT.md","浏览器实验没有预装 `torch`"]]]},
+    {"id":"T06","question":"固定注意力权重后替换 values 会发生什么？怎样避免状态跨到不连续的序列？","evidence":[[["notes/10-attention.md","权重不变，输出变为约 16.70"]],[["notes/08-rnn.md","若各批次的样本不连续，应重置状态"]]]},
+    {"id":"T07","question":"平台评分最终报告要写什么？用 uv sync --locked 复现实验过期会怎样？","evidence":[[["notes/15-nlp.md","最终报告至少包含问题定义"]],[["notes/20-development-environment.md","若过期则报错"]]]},
+    {"id":"T08","question":"借用实验室手机应该交多少押金？","evidence":[]},
+    {"id":"T09","question":"课件服务器崩溃时怎么联系 PyTorch 运行时值班人员？","evidence":[]},
+    {"id":"T10","question":"研究生课程证书快递单号在哪里查？","evidence":[]}
+  ]
+}
