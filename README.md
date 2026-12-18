@@ -52,6 +52,14 @@ CPU 环境下 CUDA 可用性应为 `False`。在项目根目录启动 JupyterLab
 
 完整讲解：[第一课环境搭建讲义](https://zheng-teachings.netlify.app/deep-learning-ai/materials/notes/20-development-environment.md)。
 
+## RNN、GRU 与 Transformer 动作识别实验
+
+用同一段手机六轴信号比较循环网络和自注意力。查看[课堂演示与工程说明](activity_recognition/README.md)或打开[逐步实验 Notebook](activity_recognition/notebooks/activity-recognition.ipynb)。以下命令会训练或恢复四组模型，生成可离线打开的 `outputs/har-class/report.html`。
+
+```sh
+uv run --locked python -m activity_recognition demo --run-dir outputs/har-class --resume
+```
+
 ## Fashion-MNIST 完整实验
 
 [独立 Notebook](fashion_mnist/notebooks/fashion-mnist.ipynb) 从第 5 章拆出，覆盖数据划分与预处理、训练/验证、持久化日志、checkpoint、按轮恢复、最终测试和图片推理。Notebook 与命令行共用 [fashion_mnist 模块](fashion_mnist/)。

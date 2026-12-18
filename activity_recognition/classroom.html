@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>从六轴信号识别动作 · 动手学深度学习</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f8;color:#142b42;font:17px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1160px;margin:auto;padding:24px}
+header,nav,.tools,.between{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header,.between{justify-content:space-between}
+header{border-top:5px solid #13796c;padding:18px 0}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3.3vw,40px);letter-spacing:-.04em}
+h2{font-size:21px;margin-bottom:8px}
+small,.note{color:#51677c;font-size:15px}.eyebrow{color:#12776a;letter-spacing:.14em;font-weight:700;font-size:14px}
+button,select{color:#142b42;background:white;border:1px solid #c5d2da;cursor:pointer;font:inherit;padding:7px 15px;border-radius:7px}
+button:hover,select:hover{border-color:#13796c}
+button[aria-pressed=true],.accent{color:white;background:#145c58;border-color:#145c58}
+nav{gap:6px;margin-bottom:17px}nav button{flex:auto;padding:10px}
+article{background:white;border:1px solid #dce5ec;border-radius:14px;padding:20px;min-width:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+canvas{display:block;width:100%}canvas.heat{image-rendering:pixelated;margin:16px auto;max-width:400px}
+table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}td,th{padding:10px 7px;border-bottom:1px solid #e3eaf0}
+th{font-size:15px;color:#51677c}td:first-child,th:first-child{text-align:left}
+#pred td{padding:15px 5px}#pred td:last-child{width:34%}#pred b{display:block;background:var(--c);height:5px}
+.scroll{overflow:auto}
+strong{color:#12776a}.label{font-size:14px;margin-right:12px;font-weight:700}
+aside{margin-top:16px;padding:15px 20px;background:#e2eeed;border-left:4px solid #13796c;border-radius:6px}
+@media(max-width:780px){main{padding:12px}.grid{grid-template-columns:1fr}article{padding:12px}body{font-size:15px}button,select{padding:6px 8px}nav button{font-size:14px;padding:8px 4px}th{font-size:13px}td,th{padding:6px 4px}}
+@media(min-width:781px) and (max-height:850px){
+ main{padding:10px 24px}header{padding:8px 0}h1{font-size:30px}nav{margin-bottom:10px}nav button{padding:6px}
+ .grid{margin:10px 0}article{padding:12px 16px}td,th{padding:5px}aside{margin-top:10px;padding:9px 16px}
+ #acc,#gyro{height:clamp(100px,18vh,140px)}#curve{max-height:205px}#att{max-width:260px!important}
+}
+</style>
+<main>
+<header><div><div class="eyebrow">D2L LAB　/　UCI HAR</div><h1>手机记录的这 2.56 秒里，人做了什么？</h1></div><div class="note" id="split"></div></header>
+<nav><button>01　看信号，猜动作</button><button>02　拆开模型</button><button>03　比较测试结果</button></nav>
+<div class="tools" id="controls"><select id="sample" aria-label="测试窗口"></select>
+<button id="next">下一段 →</button><button id="shuffle" aria-pressed="false">打乱时间</button>
+<button id="answer" class="accent">揭晓动作</button><strong id="truth"></strong></div>
+<section>
+<div class="grid">
+<article><h2>同一个窗口 · 64 步 × 6 轴</h2>
+<div class="between"><small>总加速度 / g</small><span id="axes"></span></div><canvas id="acc" width="880" height="270"></canvas>
+<small>角速度 / rad·s⁻¹</small><canvas id="gyro" width="880" height="270"></canvas>
+</article>
+<article><h2>四个模型各自怎么判断？</h2><button id="guess">显示模型预测</button><div id="pred" class="scroll" hidden></div><p class="note" id="prompt">观察波形，先选一个动作。</p></article>
+</div>
+<aside>先观察哪些轴在周期性变化，再揭晓标签。切换时间顺序，比较四个模型的答案。每一步的六个通道始终一起移动。</aside>
+</section>
+<section hidden>
+<div class="grid">
+<article><h2>RNN　逐步更新隐状态</h2><p>6 维输入 → 24 维隐状态 → 最后一步分类</p>
+<canvas class="heat" id="states" width="64" height="24"></canvas>
+<p class="note">横轴是时间步，纵轴是隐单元。橙色为负，蓝色为正，白色接近零。</p>
+<h2 style="margin-top:24px">GRU　控制记忆更新</h2>
+<p>更新门决定保留多少旧状态，重置门调节旧状态对候选值的影响。两个循环模型都读取最后一步。</p></article>
+<article><div class="between"><h2>Transformer　全窗口注意力</h2><select id="head" aria-label="注意力头"><option>头 1</option><option>头 2</option><option>头 3</option><option>头 4</option></select></div>
+<p class="note">投影 + 位置 → 多头注意力 → 前馈层 → 时间均值 → 分类</p>
+<canvas class="heat" style="max-width:320px" id="att" width="64" height="64"></canvas>
+<p class="note">行是查询时刻，列是被关注的时刻。每行权重和为 1。深色表示较大权重，当前图最大值为 <span id="peak"></span>。</p></article>
+</div>
+<aside>整段信号已观测完毕，允许看后面的时间步。对比预测下一个词时的因果遮罩。注意力权重只描述信息混合方式，不能直接解释分类原因。</aside>
+</section>
+<section hidden>
+<article class="scroll" id="metrics"></article>
+<div class="grid">
+<article><h2>验证集 macro F1</h2><div id="legend"></div><canvas id="curve" width="880" height="485"></canvas><p class="note">每轮验证，按最高 macro F1 保存。测试集只用于训练后的评估。</p></article>
+<article><div class="between"><h2>测试集混淆矩阵</h2><select id="model" aria-label="查看模型"></select></div><div id="matrix" class="scroll"></div><small>行是真实动作，列是预测动作。颜色按每行比例计算。</small></article>
+</div>
+<aside>去掉位置向量后，自注意力随输入同步重排，均值池化消除重排的影响。打乱后的分数反映时间敏感性。这里的参数量、读出方式不同，单次实验无法给出通用排名。</aside>
+</section>
+</main>
+<script>
+const data=/*EXPERIMENT*/;
+const el=id=>document.getElementById(id);
+const names=['RNN','GRU','Transformer','无位置向量'],labels=['步行','上楼','下楼','坐','站','躺'];
+const colors=['#245eae','#ad541b','#047764','#7944a8'];
+const legend=items=>items.map((x,i)=>'<span class="label" style="color:'+colors[i]+'">'+x+'</span>').join('');
+const pct=x=>(100*x).toFixed(1)+'%', f=x=>x.toFixed(3);
+const table=(head,rows)=>'<table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+function plot(id,series,low,high,first=0){
+ const c=el(id),ctx=c.getContext('2d'),w=c.width,h=c.height;
+ const x=i=>95+(w-129)*i/Math.max(1,series[0].length-1),y=v=>18+(high-v)/(high-low)*(h-65);
+ ctx.clearRect(0,0,w,h);ctx.font='24px system-ui';ctx.fillStyle='#52697f';
+ for(let i=0;i<=4;i++){
+  let v=low+(high-low)*i/4;
+  ctx.fillText(v.toFixed(2),4,y(v)+9);ctx.fillStyle='#d9e2ea';ctx.fillRect(92,y(v),w-125,2);ctx.fillStyle='#52697f';
+  let j=Math.round(i*(series[0].length-1)/4);ctx.fillText(j+first,x(j)-12,h-9)
+ }
+ series.forEach((s,k)=>{ctx.strokeStyle=colors[k];ctx.lineWidth=4;ctx.beginPath();s.forEach((v,i)=>ctx.lineTo(x(i),y(v)));ctx.stroke();if(s.length===1){ctx.fillStyle=colors[k];ctx.fillRect(x(0),y(s[0]),7,7)}})
+}
+function heat(id,rows,max){
+ const ctx=el(id).getContext('2d');ctx.clearRect(0,0,64,64);
+ rows.forEach((r,y)=>r.forEach((v,x)=>{ctx.fillStyle=v<0?'#cd5714':'#105e96';ctx.globalAlpha=Math.abs(v)/max;ctx.fillRect(x,y,1,1)}))
+}
+let shuffled=false,revealed=false,guessed=false;
+el('guess').onclick=()=>{guessed=true;draw()};
+function draw(){
+ const sample=data.cases[el('sample').selectedIndex],view=sample.views[Number(shuffled)];
+ el('pred').hidden=!guessed;
+ el('guess').hidden=guessed;
+ el('prompt').textContent=guessed?'每行显示得分最高的类别和 softmax 概率。概率高也可能判断错。':'从步行、上楼、下楼、坐、站、躺中选一个动作。观察波形，再看看模型怎么判断。';
+ el('truth').textContent=revealed?'真实动作　'+labels[sample.label]:'';
+ el('answer').textContent=revealed?'隐藏动作':'揭晓动作';
+ el('shuffle').setAttribute('aria-pressed',shuffled);el('shuffle').textContent=shuffled?'恢复时间顺序':'打乱时间';
+ for(const [offset,id] of [[0,'acc'],[3,'gyro']]){
+  const s=view.signals.slice(offset,offset+3),a=Math.max(.05,...s.flat().map(Math.abs))*1.06;
+  plot(id,s,-a,a)
+ }
+ el('pred').innerHTML=table(['模型','预测','概率'],view.prob.map((p,i)=>{
+  let v=Math.max(...p),j=p.indexOf(v);
+  return [names[i],labels[j]+(revealed?(j===sample.label?' ✓':' ×'):''),pct(v)+'<b style="--c:'+colors[i]+';width:'+pct(v)+'"></b>']
+ }));
+ heat('states',view.states,1);
+ let weights=view.attention[el('head').selectedIndex],peak=Math.max(...weights.flat());
+ el('peak').textContent=f(peak);heat('att',weights,peak)
+}
+function matrix(){
+ let rows=data.results[el('model').selectedIndex].confusion;
+ el('matrix').innerHTML=table(['真 ↘ 预测',...labels],rows.map((r,i)=>[labels[i],...r.map(n=>'<div style="background:rgba(23,164,146,'+(n/Math.max(1,r.reduce((a,b)=>a+b))*.54)+')">'+n+'</div>')]))
+}
+el('split').textContent='训练 / 验证 / 测试　'+data.counts.join(' / ')+' 段';
+el('axes').innerHTML=legend(['X','Y','Z']);el('legend').innerHTML=legend(names);
+el('sample').innerHTML=data.cases.map(s=>'<option>窗口 #'+s.index+' · 受试者 '+s.person+'</option>').join('');
+el('sample').onchange=()=>{shuffled=false;revealed=false;guessed=false;draw()};
+el('next').onclick=()=>{el('sample').selectedIndex=(el('sample').selectedIndex+1)%data.cases.length;el('sample').onchange()};
+el('answer').onclick=()=>{guessed=true;revealed=!revealed;draw()};el('shuffle').onclick=()=>{guessed=true;shuffled=!shuffled;draw()};
+el('head').onchange=draw;
+el('model').innerHTML=names.map(n=>'<option>'+n+'</option>').join('');el('model').selectedIndex=2;el('model').onchange=matrix;
+el('metrics').innerHTML=table(['模型','参数量','最佳轮','准确率','macro F1','乱序 F1','改判数'],data.results.map((r,i)=>[names[i],r.parameters,r.epoch,pct(r.accuracy),f(r.macro_f1),f(r.shuffled_macro_f1),r.changed_predictions]));
+plot('curve',data.curves,0,1,1);
+const tabs=[...document.querySelectorAll('nav button')];
+tabs.forEach((button,i)=>button.onclick=()=>{
+ tabs.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ document.querySelectorAll('section').forEach((s,j)=>s.hidden=i!==j);
+ el('controls').style.display=i===2?'none':'flex'
+});
+tabs[0].click();matrix();draw();
+</script>
+</html>
